@@ -1,0 +1,41 @@
+import { create } from "zustand";
+export const bindings = {
+  Forward: "KeyW",
+  Back: "KeyS",
+  Left: "KeyA",
+  Right: "KeyD",
+  Jump: "Space",
+  Sprint: "ShiftLeft",
+  Crouch: "KeyC",
+  Reload: "KeyR",
+  Scores: "Tab",
+  Rifle: "Digit1",
+  Pistol: "Digit2",
+  SMG: "Digit3",
+  Sniper: "Digit4",
+};
+const prefs = {
+  sensitivity: 1,
+  fov: 78,
+  quality: "Auto",
+  resolution: 100,
+  fps: 120,
+  master: 60,
+  effects: 75,
+  music: 10,
+  bob: true,
+  shake: true,
+  color: "#ffffff",
+  size: 9,
+  keys: bindings,
+};
+export type Prefs = typeof prefs;
+export const usePrefs = create<Prefs>(() => {
+  try {
+    return { ...prefs, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
+  } catch {
+    return prefs;
+  }
+});
+usePrefs.subscribe((v) => localStorage.setItem("prefs", JSON.stringify(v)));
+export const get = usePrefs.getState;

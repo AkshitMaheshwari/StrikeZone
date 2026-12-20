@@ -1,0 +1,53 @@
+import { test, expect } from "@playwright/test";
+test("Offline practice", async ({ page }) => {
+  page.on("pageerror", (e) => console.log(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text());
+  });
+  await page.goto("/");
+  await page.locator("h1").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: "tmp/menu.png" });
+  await page.getByText("Practice mode", { exact: false }).first().click();
+  await page.getByText("Start practice").click();
+  await page.getByText("Enter arena").click({ timeout: 12000 });
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: "tmp/arena.png" });
+  console.log(
+    "Browser sample",
+    await page.evaluate(async () => {
+      const frames: number[] = [];
+      let before = performance.now();
+      while (performance.now() - before < 2200) {
+        frames.push(await new Promise<number>((r) => requestAnimationFrame(r)));
+      }
+      const intervals = frames
+        .slice(1)
+        .map((v, i) => v - frames[i])
+        .sort((a, b) => a - b);
+      return {
+        fps: Math.round(
+          (1000 * (frames.length - 1)) / (frames.at(-1)! - frames[0]),
+        ),
+        p95ms: Math.round(intervals[Math.floor(intervals.length * 0.95)]),
+        heapMiB: Math.round(
+          (performance as any).memory.usedJSHeapSize / 1048576,
+        ),
+      };
+    }),
+  );
+  await page.mouse.down();
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  await expect(page.locator(".health")).toContainText("1 KILLS", {
+    timeout: 4000,
+  });
+  await page.keyboard.down("w");
+  await page.waitForTimeout(700);
+  await page.keyboard.up("w");
+  await page.keyboard.press("2");
+  await expect(page.locator(".ammo")).toContainText("Kite");
+  await page.keyboard.press("Escape");
+  await page.getByText("Leave practice").click();
+});
