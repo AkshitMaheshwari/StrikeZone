@@ -166,6 +166,7 @@ export const neutral = {
   aim: false,
   fire: false,
   reload: false,
+  use: false,
   gun: 0,
 };
 export type Input = typeof neutral;
@@ -204,6 +205,7 @@ export function player(
     seq: 0,
     ping: 0,
     pressed: false,
+    using: false,
     aim: 0,
     shots: 0,
     life: 0,
@@ -225,7 +227,7 @@ export function move(p: Player, i: Input, map: Level) {
   p.crouch =
     i.crouch ||
     (p.crouch &&
-      map.boxes.some((b) => overlap(p, b) && b.y > p.y && b.y < p.y + 1.8));
+      map.solid.some((b) => overlap(p, b) && b.y > p.y && b.y < p.y + 1.8));
   let speed =
     ((p.crouch ? 2.6 : i.aim ? 3.6 : i.sprint ? 8.6 : 5.8) * held(p).speed) /
     Math.max(1, Math.hypot(i.x, i.z));
@@ -238,7 +240,7 @@ export function move(p: Player, i: Input, map: Level) {
   for (const a of ["x", "z"] as const) {
     const old = p[a];
     p[a] += dt * (a === "x" ? p.vx : p.vz);
-    for (const b of map.boxes)
+    for (const b of map.solid)
       if (overlap(p, b) && p.y + height > b.y && p.y < b.y + b.h) {
         if (b.y + b.h - p.y <= 0.39 && p.ground) p.y = b.y + b.h;
         else {
@@ -251,7 +253,7 @@ export function move(p: Player, i: Input, map: Level) {
   }
   p.vy -= 21 * dt;
   let y = p.y + p.vy * dt;
-  for (const b of map.boxes)
+  for (const b of map.solid)
     if (overlap(p, b)) {
       if (p.y >= b.y + b.h && y < b.y + b.h) y = b.y + b.h;
       if (p.y + height <= b.y && y + height > b.y) {

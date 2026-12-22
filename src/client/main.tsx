@@ -25,6 +25,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "@fontsource/teko/latin-700.css";
 import "./style.css";
+import { version } from "../../package.json";
 import { maps, type Arena } from "../shared/maps";
 import { training, type Frame, type Rules } from "../shared/match";
 import { skirmish, levels, type Difficulty } from "../shared/bots";
@@ -39,6 +40,12 @@ import { Entry, LobbyView } from "./Rooms";
 const Board = lazy(() => import("./Game").then((m) => ({ default: m.Scores })));
 import { sound, enable, music } from "./audio";
 const Game = lazy(() => import("./Game"));
+const about: Record<Arena, string> = {
+  "Iron Yard": "Freight yard, warehouses, boxcars",
+  "Dust Harbor": "Desert town, homes, rooftops",
+  "Outpost Zero": "Army base, trenches, bunkers",
+  "Hollow House": "Two-floor house, room to room",
+};
 function App() {
   const [panel, open] = useState(""),
     [offline, start] = useState<Session>(),
@@ -219,8 +226,7 @@ function App() {
             <div>
               <i className={online ? "online" : ""} />
               {online ? "Online" : "Offline"}
-              <em />
-              V1.0.0
+              <em />V{version}
             </div>
             <span className="copyright">© 2026 Akshit Maheshwari</span>
             <button onClick={() => open("Credits")}>
@@ -374,15 +380,15 @@ function App() {
                     </label>
                   </div>
                 )}
-                <div className="maps">
-                  {maps.map((m, i) => (
+                <div className="arenas">
+                  {maps.map((m) => (
                     <button
                       key={m}
                       className={m === map ? "selected" : ""}
                       onClick={() => pick(m)}
                     >
-                      <small>0{i + 1}</small>
                       {m}
+                      <small>{about[m]}</small>
                     </button>
                   ))}
                 </div>

@@ -9,9 +9,9 @@ import {
   type Player,
   type Vec,
 } from "./core";
-import type { Arena, Point } from "./maps";
+import { doorNear, type Arena, type Point } from "./maps";
 import { Match, defaults } from "./match";
-import { Nav } from "./nav";
+import { Nav, type Spot } from "./nav";
 export const levels = ["Easy", "Normal", "Hard"] as const;
 export type Difficulty = (typeof levels)[number];
 // Seconds to react, aim error in radians, turning speed, and pause scale.
@@ -43,7 +43,7 @@ class Bot {
   headshots = 0;
   favorite = 0;
   // Current plan.
-  path: Point[] = [];
+  path: Spot[] = [];
   hold = 0;
   look = 0;
   glance = 0;
@@ -52,7 +52,7 @@ class Bot {
   target?: Player;
   visible = false;
   ready = 0;
-  seen?: Point;
+  seen?: Spot;
   memory = 0;
   fleeing = 0;
   offYaw = 0;
@@ -93,20 +93,24 @@ class Bot {
     this.hold = rand(0, 1.2);
     this.look = this.p.yaw;
   }
-  heard(at: Point, urgent: boolean) {
+  heard(at: Spot, urgent: boolean) {
     if (this.visible) return;
     const blur = urgent ? 1.5 : 5;
-    this.seen = [at[0] + rand(-blur, blur), at[1] + rand(-blur, blur)];
+    this.seen = [
+      at[0] + rand(-blur, blur),
+      at[1] + rand(-blur, blur),
+      at[2] ?? 0,
+    ];
     this.memory = rand(2, 6);
     this.look = Math.atan2(this.p.x - at[0], this.p.z - at[1]);
     this.hold = urgent ? 0 : Math.min(this.hold, 0.4);
     if (urgent || chance(this.brave * 0.6)) this.travel(this.seen);
   }
-  travel(to: Point) {
+  travel(to: Spot) {
     // One route search per tick across all bots keeps frames even. The rest
     // stay put and ask again on the next tick.
     if (this.all.searches-- <= 0) return;
-    this.path = this.all.nav.path([this.p.x, this.p.z], to);
+    this.path = this.all.nav.path([this.p.x, this.p.z, this.p.y], to);
     this.sprint = chance(0.55);
     this.stuck = 0;
   }
@@ -138,7 +142,7 @@ class Bot {
     this.visible = !!found;
     if (found) {
       this.target = found;
-      this.seen = [found.x, found.z];
+      this.seen = [found.x, found.z, found.y];
       this.memory = rand(3, 8);
     }
   }
@@ -169,24 +173,24 @@ class Bot {
           Math.hypot(a.pos[0] - p.x, a.pos[1] - p.z) -
           Math.hypot(b.pos[0] - p.x, b.pos[1] - p.z),
       );
-      return this.travel(kits[0].pos);
+      return this.travel([...kits[0].pos, kits[0].y]);
     }
     const mates = match.players.filter(
       (q) => q !== p && q.hp && q.team === p.team,
     );
     if (kind < 0.15 && mates.length) {
       const q = pick(mates);
-      return this.travel([q.x + rand(-5, 5), q.z + rand(-5, 5)]);
+      return this.travel([q.x + rand(-5, 5), q.z + rand(-5, 5), q.y]);
     }
     // Sample a few spots and lean towards enemy ground, more so when brave.
     let best = -Infinity,
-      goal: Point = [0, 0];
+      goal: Spot = [0, 0];
     for (let j = 0; j < 5; j++) {
       const c = nav.center(pick(nav.cells)),
         score =
           c[0] * side * this.brave * 0.5 +
           rand(0, 45) -
-          (Math.abs(c[0]) > 36 ? 25 : 0);
+          (Math.abs(c[0]) > nav.map.size[0] - 8 ? 25 : 0);
       if (score > best) {
         best = score;
         goal = c;
@@ -197,7 +201,7 @@ class Bot {
   flee() {
     const { p, all, target } = this;
     let best = -Infinity,
-      goal: Point | undefined;
+      goal: Spot | undefined;
     for (let j = 0; j < 10; j++) {
       const c = all.nav.center(pick(all.nav.cells)),
         away = Math.hypot(c[0] - p.x, c[1] - p.z);
@@ -206,7 +210,7 @@ class Bot {
         !target ||
         !all.open(
           [target.x, target.y + eye(target), target.z],
-          [c[0], 1, c[1]],
+          [c[0], c[2] + 1, c[1]],
         );
       const score = (hidden ? 20 : 0) - away + rand(0, 8);
       if (score > best) {
@@ -278,7 +282,7 @@ class Bot {
           c = Math.cos(a);
         wx = this.strafe * c - this.push * s;
         wz = -this.strafe * s - this.push * c;
-        if (!all.nav.free(p.x + wx * 1.1, p.z + wz * 1.1)) {
+        if (!all.nav.free(p.x + wx * 1.1, p.z + wz * 1.1, p.y)) {
           this.strafe *= -1;
           this.push = rand(-0.4, 0.4);
           wx = wz = 0;
@@ -323,7 +327,7 @@ class Bot {
 
     if ((!fight || this.fleeing > 0) && this.path.length && this.hold <= 0) {
       let next = this.path[0];
-      if (Math.hypot(next[0] - p.x, next[1] - p.z) < 0.6) {
+      if (Math.hypot(next[0] - p.x, next[1] - p.z) < 0.4) {
         this.path.shift();
         next = this.path[0];
         if (next && !fight && chance(0.7))
@@ -335,6 +339,12 @@ class Bot {
         wx = (next[0] - p.x) / d;
         wz = (next[1] - p.z) / d;
         i.sprint = this.sprint || this.fleeing > 0;
+        // Open a shut door in the way. The trigger works on each new press.
+        const j = doorNear(all.match.map, p);
+        if (j >= 0 && all.match.map.live[j]) {
+          const { box } = all.match.map.props[j];
+          if (Math.hypot(box.x - p.x, box.z - p.z) < 1.5) i.use = !p.using;
+        }
       }
       // Give up on a route that is not getting anywhere.
       if ((this.stuck += dt) > 0.8) {
@@ -412,7 +422,8 @@ export class Bots {
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       dz = b[2] - a[2];
-    for (const k of this.match.map.boxes) {
+    for (const k of this.match.map.solid) {
+      if (k.style === "wire" || k.style === "glass") continue;
       let near = 0,
         far = 1;
       const hw = k.w / 2,
@@ -475,7 +486,7 @@ export class Bots {
       const q = m.players.find((v) => v.id === e.id);
       if (!q) continue;
       if (e.kind === "hit")
-        this.bots.find((b) => b.p.id === e.other)?.heard([q.x, q.z], true);
+        this.bots.find((b) => b.p.id === e.other)?.heard([q.x, q.z, q.y], true);
       if (e.kind !== "shot") continue;
       const reach = guns[e.gun!].quiet ? 9 : 32;
       for (const b of this.bots)
@@ -486,7 +497,7 @@ export class Bots {
           dist(b.p, q) < reach &&
           chance(0.2)
         )
-          b.heard([q.x, q.z], false);
+          b.heard([q.x, q.z, q.y], false);
     }
   }
 }

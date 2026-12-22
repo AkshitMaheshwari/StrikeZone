@@ -65,7 +65,9 @@ test("Bot match with a chosen team size", async ({ page }) => {
   await page.goto("/");
   await page.getByText("Practice mode", { exact: false }).first().click();
   await page.locator('.options input[type="range"]').fill("3");
-  await expect(page.locator("section")).toContainText("you and 2 bot teammates");
+  await expect(page.locator("section")).toContainText(
+    "you and 2 bot teammates",
+  );
   await page.screenshot({ path: "tmp/setup.png" });
   await page.getByText("Choose weapons").click();
   await page.getByText("AK-47", { exact: true }).click();
@@ -87,4 +89,27 @@ test("Bot match with a chosen team size", async ({ page }) => {
   await page.getByText("Leave practice").click();
   await expect(page.locator("h1")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("A door in the house opens with the use key", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Practice mode", { exact: false }).first().click();
+  await page.getByText("Target range").click();
+  await page.getByText("Hollow House").click();
+  await page.screenshot({ path: "tmp/arenas.png" });
+  await page.getByText("Choose weapons").click();
+  await page.getByText("Start practice").click();
+  await page.getByText("Enter arena").click({ timeout: 12000 });
+  // Walk from the front lawn to the porch: right along the path, then in.
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1650);
+  await page.keyboard.up("w");
+  await page.keyboard.down("a");
+  await expect(page.locator(".hint")).toContainText("Open door", {
+    timeout: 6000,
+  });
+  await page.keyboard.up("a");
+  await page.screenshot({ path: "tmp/door.png" });
+  await page.keyboard.press("e", { delay: 90 });
+  await expect(page.locator(".hint")).toContainText("Close door");
 });

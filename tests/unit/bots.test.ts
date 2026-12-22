@@ -41,3 +41,22 @@ it("the same trip takes different routes", () => {
   );
   expect(routes.size).toBeGreaterThan(8);
 });
+
+it("bots use the stairs and open doors in the house", () => {
+  const bots = skirmish("Hollow House", "me", starter, {
+      count: 4,
+      difficulty: "Normal",
+      minutes: 30,
+      target: 500,
+    }),
+    m = bots.match;
+  let upstairs = 0,
+    doors = 0;
+  for (let j = 0; j < 30 * 120; j++) {
+    bots.step(new Map([["me", neutral]]));
+    for (const e of m.events.splice(0)) if (e.kind === "door") doors++;
+    if (bots.bots.some((b) => b.p.y > 3)) upstairs++;
+  }
+  expect(doors).toBeGreaterThan(5);
+  expect(upstairs).toBeGreaterThan(200);
+});

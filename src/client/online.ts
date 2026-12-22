@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { move, weapon, clamp, type Input, type Player } from "../shared/core";
-import { arena } from "../shared/maps";
+import { arena, setLive } from "../shared/maps";
 import { pack, restore, type Lobby, type Packet } from "../shared/protocol";
 import type { Frame, Rules } from "../shared/match";
 import type { Session } from "./engine";
@@ -170,6 +170,7 @@ class Online implements Session {
     zones: [],
     events: [],
     pickups: [],
+    props: "",
     result: "",
   };
   previous = this.latest;
@@ -198,6 +199,7 @@ class Online implements Session {
     if (!packet.full && !this.latest.tick) return;
     this.previous = this.latest;
     this.latest = restore(packet, this.latest.players);
+    if (packet.props !== this.previous.props) setLive(this.map, packet.props);
     this.at = performance.now();
     this.events.push(...packet.events);
     if (this.events.length > 50) this.events.splice(0, this.events.length - 50);

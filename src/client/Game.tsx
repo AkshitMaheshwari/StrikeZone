@@ -139,6 +139,7 @@ export default function Game({
               ×<small>{h.hit === "Eliminated" && h.hit}</small>
             </div>
           )}
+          {h.hint && <div className="hint">{h.hint}</div>}
           <div className="health">
             + {p.hp}{" "}
             <small>
@@ -166,18 +167,20 @@ export default function Game({
         </div>
       )}
       <div className="touch">
-        {["Fire", "Aim", "Jump", "Reload", "Switch", "Pause"].map((k) => (
-          <button
-            key={k}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              engine.current?.action(k, true);
-            }}
-            onLostPointerCapture={() => engine.current?.action(k, false)}
-          >
-            {k}
-          </button>
-        ))}
+        {["Fire", "Aim", "Jump", "Reload", "Use", "Switch", "Pause"].map(
+          (k) => (
+            <button
+              key={k}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                engine.current?.action(k, true);
+              }}
+              onLostPointerCapture={() => engine.current?.action(k, false)}
+            >
+              {k}
+            </button>
+          ),
+        )}
       </div>
       {((paused && !hidden) || error) && (
         <div className="veil">
@@ -190,7 +193,7 @@ export default function Game({
                   ? (range
                       ? "Target range"
                       : `Bot match • first team to ${s.rules.target} kills`) +
-                    " • WASD to move, mouse to aim, 1–4 to switch weapons. Step on a glowing pad to launch onto the roofs. Press Esc to pause."
+                    " • WASD to move, mouse to aim, 1–4 to switch weapons, E for doors. Red barrels explode. Step on a glowing pad to launch onto the roofs. Press Esc to pause."
                   : "The match continues while this menu is open."}
             </p>
             {!error && (

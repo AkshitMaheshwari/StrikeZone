@@ -1,100 +1,147 @@
-import type { Level, Point } from "./maps";
-// Ground-level walking grid with one-metre cells.
+import type { Box, Level } from "./maps";
+// [x, z] or [x, z, y].
+export type Spot = readonly number[];
+const reach = 0.34,
+  climb = 0.385,
+  tall = 1.8;
+/**
+ * Walking graph on a one-metre grid, with one node per floor in each column.
+ * It is grown from a spawn by walking, so every node can be reached on foot.
+ * Doors are treated as open because bots open them.
+ */
 export class Nav {
   w: number;
   d: number;
-  open: Uint8Array;
+  x: number[] = [];
+  z: number[] = [];
+  y: number[] = [];
+  links: number[][] = [];
+  columns: number[][];
+  near: Box[][];
   cells: number[] = [];
   constructor(public map: Level) {
     const [hw, hd] = map.size;
     this.w = hw * 2;
     this.d = hd * 2;
-    const free = new Uint8Array(this.w * this.d).fill(1);
-    for (let c = 0; c < free.length; c++) {
-      const [x, z] = this.center(c);
-      if (
-        map.boxes.some(
-          (b) =>
-            b.y < 1.85 &&
-            b.y + b.h > 0.39 &&
-            Math.abs(x - b.x) < b.w / 2 + 0.4 &&
-            Math.abs(z - b.z) < b.d / 2 + 0.4,
-        )
+    const n = this.w * this.d;
+    this.columns = Array.from({ length: n }, () => []);
+    this.near = Array.from({ length: n }, () => []);
+    const fixed = map.boxes.concat(
+      map.props.filter((p) => p.kind === "barrel").map((p) => p.box),
+    );
+    for (const b of fixed) {
+      const m = reach + 0.51;
+      for (
+        let i = Math.max(0, Math.floor(b.x - b.w / 2 - m + hw));
+        i <= Math.min(this.w - 1, Math.floor(b.x + b.w / 2 + m + hw));
+        i++
       )
-        free[c] = 0;
+        for (
+          let j = Math.max(0, Math.floor(b.z - b.d / 2 - m + hd));
+          j <= Math.min(this.d - 1, Math.floor(b.z + b.d / 2 + m + hd));
+          j++
+        )
+          this.near[j * this.w + i].push(b);
     }
-    // Keep only what can be reached on foot from a spawn.
-    this.open = new Uint8Array(free.length);
-    const queue = [this.index(...map.spawns[0])];
-    this.open[queue[0]] = 1;
-    for (let c = queue.pop(); c !== undefined; c = queue.pop()) {
+    const [sx, sz] = map.spawns[0];
+    this.node(this.column(sx, sz), 0);
+    for (let c = 0; c < this.x.length; c++) {
       this.cells.push(c);
-      for (const n of [c - 1, c + 1, c - this.w, c + this.w])
-        if (free[n] && !this.open[n] && this.adjacent(c, n)) {
-          this.open[n] = 1;
-          queue.push(n);
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue;
+          const x = this.x[c] + dx,
+            z = this.z[c] + dz;
+          if (Math.abs(x) > hw || Math.abs(z) > hd) continue;
+          const y = this.walk(this.x[c], this.z[c], this.y[c], x, z);
+          if (y >= 0) this.links[c].push(this.node(this.column(x, z), y));
         }
     }
   }
-  adjacent(a: number, b: number) {
-    return Math.abs((a % this.w) - (b % this.w)) <= 1;
+  node(col: number, y: number) {
+    for (const c of this.columns[col])
+      if (Math.abs(this.y[c] - y) < 0.12) return c;
+    const c = this.x.push((col % this.w) + 0.5 - this.w / 2) - 1;
+    this.z.push(Math.floor(col / this.w) + 0.5 - this.d / 2);
+    this.y.push(y);
+    this.links.push([]);
+    this.columns[col].push(c);
+    return c;
   }
-  center(c: number): Point {
-    return [
-      (c % this.w) + 0.5 - this.w / 2,
-      Math.floor(c / this.w) + 0.5 - this.d / 2,
-    ];
-  }
-  index(x: number, z: number) {
+  column(x: number, z: number) {
     const i = Math.max(0, Math.min(this.w - 1, Math.floor(x + this.w / 2))),
       j = Math.max(0, Math.min(this.d - 1, Math.floor(z + this.d / 2)));
     return j * this.w + i;
   }
-  free(x: number, z: number) {
-    return !!this.open[this.index(x, z)];
+  center(c: number): [number, number, number] {
+    return [this.x[c], this.z[c], this.y[c]];
   }
-  nearest(x: number, z: number) {
-    const c = this.index(x, z);
-    if (this.open[c]) return c;
-    let best = this.cells[0],
+  // Floor height after stepping to a point from height y, or -1 if blocked.
+  stand(x: number, z: number, y: number) {
+    const near = this.near[this.column(x, z)];
+    let top = 0;
+    for (const b of near) {
+      const t = b.y + b.h;
+      if (
+        t > top &&
+        t <= y + climb &&
+        Math.abs(x - b.x) < b.w / 2 + reach &&
+        Math.abs(z - b.z) < b.d / 2 + reach
+      )
+        top = t;
+    }
+    for (const b of near)
+      if (
+        b.y < Math.max(top, y) + tall &&
+        b.y + b.h > top + 0.001 &&
+        Math.abs(x - b.x) < b.w / 2 + reach &&
+        Math.abs(z - b.z) < b.d / 2 + reach
+      )
+        return -1;
+    return top;
+  }
+  // Follows a straight line on foot. Drops of up to 4.5 m are allowed.
+  walk(x: number, z: number, y: number, tx: number, tz: number) {
+    const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.2),
+      from = y;
+    for (let i = 1; i <= n; i++) {
+      y = this.stand(x + ((tx - x) * i) / n, z + ((tz - z) * i) / n, y);
+      if (y < 0 || from - y > 4.5) return -1;
+    }
+    return y;
+  }
+  free(x: number, z: number, y = 0) {
+    return this.columns[this.column(x, z)].some(
+      (c) => Math.abs(this.y[c] - y) < 0.6,
+    );
+  }
+  nearest(x: number, z: number, y = 0) {
+    let best = 0,
       far = Infinity;
-    for (const n of this.cells) {
-      const [a, b] = this.center(n),
-        d = (a - x) ** 2 + (b - z) ** 2;
+    const here = this.columns[this.column(x, z)];
+    for (const c of here.length ? here : this.cells) {
+      const d =
+        (this.x[c] - x) ** 2 + (this.z[c] - z) ** 2 + 4 * (this.y[c] - y) ** 2;
       if (d < far) {
         far = d;
-        best = n;
+        best = c;
       }
     }
     return best;
   }
-  // Straight walk between two points without touching a closed cell.
-  clear(a: Point, b: Point) {
-    const dx = b[0] - a[0],
-      dz = b[1] - a[1],
-      len = Math.hypot(dx, dz) || 1,
-      sx = (-dz / len) * 0.3,
-      sz = (dx / len) * 0.3;
-    for (let t = 0; t <= len; t += 0.25) {
-      const x = a[0] + (dx * t) / len,
-        z = a[1] + (dz * t) / len;
-      if (!this.free(x + sx, z + sz) || !this.free(x - sx, z - sz))
-        return false;
-    }
-    return true;
-  }
   /**
-   * A* over the grid. Each call makes random 5 m patches more expensive, so
+   * A* over the graph. Each call makes random 5 m patches more expensive, so
    * the same trip rarely takes the same route twice.
    */
-  path(from: Point, to: Point, rng = Math.random): Point[] {
-    const { w, open } = this,
-      start = this.nearest(...from),
-      goal = this.nearest(...to),
-      [gx, gz] = this.center(goal);
+  path(from: Spot, to: Spot, rng = Math.random): Spot[] {
+    const start = this.nearest(from[0], from[1], from[2]),
+      goal = this.nearest(to[0], to[1], to[2]),
+      { x: X, z: Z, y: Y } = this,
+      n = X.length;
     const patch = Array.from({ length: 512 }, () => 1 + rng() * rng() * 3);
-    const cost = new Float32Array(open.length).fill(Infinity),
-      came = new Int32Array(open.length).fill(-1),
+    const cost = new Float32Array(n).fill(Infinity),
+      came = new Int32Array(n).fill(-1),
+      done = new Uint8Array(n),
       heap: [number, number][] = [[0, start]];
     cost[start] = 0;
     function push(v: [number, number]) {
@@ -123,43 +170,48 @@ export class Nav {
       heap[i] = v;
       return top;
     }
-    const done = new Uint8Array(open.length),
-      hw = w / 2 - 0.5,
-      hd = this.d / 2 - 0.5;
     while (heap.length) {
-      const [, c] = pop();
+      const c = pop()[1];
       if (c === goal) break;
       if (done[c]) continue;
       done[c] = 1;
-      const col = c % w,
-        row = (c - col) / w;
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const n = c + dx + dz * w;
-          if (!open[n] || done[n] || col + dx < 0 || col + dx >= w) continue;
-          // Do not cut corners.
-          if (dx && dz && (!open[c + dx] || !open[c + dz * w])) continue;
-          const x = col + dx - hw,
-            z = row + dz - hd,
-            rough = patch[(Math.floor(x / 5) * 31 + Math.floor(z / 5)) & 511],
-            next = cost[c] + (dx && dz ? 1.414 : 1) * rough;
-          if (next >= cost[n]) continue;
-          cost[n] = next;
-          came[n] = c;
-          push([next + Math.sqrt((x - gx) ** 2 + (z - gz) ** 2), n]);
-        }
+      for (const k of this.links[c]) {
+        if (done[k]) continue;
+        const rough =
+            patch[
+              (Math.floor(X[k] / 5) * 31 +
+                Math.floor(Z[k] / 5) +
+                (Y[k] > 2 ? 97 : 0)) &
+                511
+            ],
+          next = cost[c] + (X[k] !== X[c] && Z[k] !== Z[c] ? 1.414 : 1) * rough;
+        if (next >= cost[k]) continue;
+        cost[k] = next;
+        came[k] = c;
+        push([
+          next + Math.sqrt((X[k] - X[goal]) ** 2 + (Z[k] - Z[goal]) ** 2),
+          k,
+        ]);
+      }
     }
     if (goal !== start && came[goal] < 0) return [];
-    const cells: Point[] = [];
-    for (let c = goal; c >= 0; c = came[c]) cells.unshift(this.center(c));
+    const route: number[] = [];
+    for (let c = goal; c >= 0; c = came[c]) route.push(c);
+    route.reverse();
     // Pull the string tight over short stretches.
-    const out: Point[] = [];
-    for (let i = 0; i < cells.length - 1;) {
-      let j = Math.min(cells.length - 1, i + 7);
-      while (j > i + 1 && !this.clear(cells[i], cells[j])) j--;
-      out.push(cells[j]);
+    const out: Spot[] = [];
+    for (let i = 0; i < route.length - 1;) {
+      const a = route[i];
+      let j = Math.min(route.length - 1, i + 7);
+      while (j > i + 1) {
+        const b = route[j],
+          y = this.walk(X[a], Z[a], Y[a], X[b], Z[b]);
+        if (Math.abs(y - Y[b]) < 0.12) break;
+        j--;
+      }
+      out.push(this.center(route[j]));
       i = j;
     }
-    return out.length ? out : cells;
+    return out.length ? out : [this.center(goal)];
   }
 }

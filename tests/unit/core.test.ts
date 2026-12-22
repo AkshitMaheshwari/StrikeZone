@@ -1,5 +1,5 @@
 import { expect, it, describe } from "vitest";
-import { arena, maps } from "../../src/shared/maps";
+import { arena, doorNear, maps } from "../../src/shared/maps";
 import {
   player,
   weapon,
@@ -50,17 +50,18 @@ for (const name of maps)
       expect(
         map.boxes.some(
           (b) =>
+            b.style !== "boards" &&
             b.y < 1.8 &&
             Math.abs(b.x - x) < b.w / 2 + 0.32 &&
             Math.abs(b.z - z) < b.d / 2 + 0.32,
         ),
       ).toBe(false);
-    p.x = -40;
+    [p.x, p.z] = map.spawns[3];
     move(p, { ...neutral, jump: true }, map);
     expect(p.y).toBeGreaterThan(0);
     for (let j = 0; j < 150; j++)
       move(p, { ...neutral, z: 1, x: -1, sprint: true }, map);
-    expect(p.y).toBe(0);
+    expect(p.y).toBeLessThan(0.1);
     expect(p.x).toBeGreaterThan(-map.size[0]);
     expect(p.z).toBeLessThan(map.size[1]);
     expect(Math.hypot(p.vx, p.vz)).toBeLessThanOrEqual(8.61);
@@ -212,13 +213,28 @@ for (const name of maps) {
   it(name + " spawns, zones, pads and pickups are all reachable", () => {
     const map = arena(name),
       nav = new Nav(map);
-    for (const [x, z] of [
-      ...map.spawns,
-      ...map.pads,
-      ...map.pickups.map((k) => k.pos),
-      map.start,
-    ])
+    for (const [x, z] of [...map.spawns, ...map.pads, map.start])
       expect(nav.free(x, z), x + "," + z).toBe(true);
+    for (const { pos, y } of map.pickups)
+      expect(nav.free(...pos, y), pos + " at " + y).toBe(true);
+    // No door may be walled off: both of its sides are walkable.
+    for (const { kind, box: b } of map.props)
+      if (kind === "door")
+        for (const side of [-0.6, 0.6])
+          expect(
+            nav.free(
+              b.x + (b.w < b.d ? side : 0),
+              b.z + (b.w < b.d ? 0 : side),
+              b.y,
+            ),
+            "door " + b.x + "," + b.z,
+          ).toBe(true);
+    // Nobody can get trapped: every node leads back to the first spawn.
+    const back: number[][] = nav.cells.map(() => []),
+      home = new Set([0]);
+    nav.links.forEach((l, a) => l.forEach((b) => back[b].push(a)));
+    for (const c of home) back[c].forEach((n) => home.add(n));
+    expect(home.size).toBe(nav.cells.length);
     for (const [x, z] of map.zones)
       expect(
         nav.cells.some((c) => {
@@ -260,7 +276,60 @@ it("pickups heal, refill ammunition and go away for a while", () => {
   expect(p.hp).toBe(80);
   expect(m.pickups[med]).toBeGreaterThan(0);
   [p.x, p.z] = m.map.pickups[ammo].pos;
+  p.y = m.map.pickups[ammo].y;
   p.reserve[0] = 0;
   m.step(new Map());
   expect(p.reserve[0]).toBe(120);
+});
+
+it("doors block, open with a press, and shut again on their own", () => {
+  const m = new Match({ ...defaults, map: "Hollow House" }),
+    j = m.map.props.findIndex((p) => p.kind === "door"),
+    { box } = m.map.props[j],
+    p = m.add("a", "A", 1, [box.x, box.z + 1.2]);
+  p.yaw = 0;
+  expect(doorNear(m.map, p)).toBe(j);
+  const go = (extra: object, ticks: number) => {
+    for (let k = 0; k < ticks; k++)
+      m.step(new Map([["a", { ...neutral, ...extra }]]));
+  };
+  go({ z: -1 }, 30);
+  expect(p.z).toBeGreaterThan(box.z);
+  go({ use: true }, 5);
+  expect(m.map.live[j]).toBe(0);
+  go({ z: -1 }, 30);
+  expect(p.z).toBeLessThan(box.z - 0.5);
+  go({}, 30 * 13);
+  expect(m.map.live[j]).toBe(1);
+});
+it("barrels explode, hurt enemies but not teammates, and credit the shooter", () => {
+  const m = new Match(defaults),
+    { box } = m.map.props.find((p) => p.kind === "barrel")!,
+    a = m.add("a", "A", 1, [box.x - 5.9, box.z]),
+    mate = m.add("b", "B", 1, [box.x, box.z + 1]),
+    foe = m.add("c", "C", 2, [box.x, box.z - 1]);
+  m.map.boxes = [];
+  mate.protect = foe.protect = a.protect = 0;
+  foe.hp = 60;
+  m.explode(
+    m.map.props.findIndex((p) => p.box === box),
+    a,
+  );
+  expect(foe.hp).toBe(0);
+  expect(mate.hp).toBe(100);
+  expect(a.kills).toBe(1);
+  expect(m.frame().props).toContain("0");
+});
+it("bullets break glass and carry on", () => {
+  const m = new Match({ ...defaults, map: "Hollow House" }),
+    j = m.map.props.findIndex((p) => p.kind === "glass"),
+    { box } = m.map.props[j],
+    a = m.add("a", "A", 1, [box.x, box.z + 2]),
+    b = m.add("b", "B", 2, [box.x, box.z - 1.5]);
+  a.yaw = 0;
+  a.aim = 1;
+  b.protect = 0;
+  m.shoot(a);
+  expect(m.map.live[j]).toBe(0);
+  expect(b.hp).toBeLessThan(100);
 });

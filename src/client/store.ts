@@ -9,6 +9,7 @@ export const bindings = {
   Sprint: "ShiftLeft",
   Crouch: "KeyC",
   Reload: "KeyR",
+  Use: "KeyE",
   Scores: "Tab",
   Rifle: "Digit1",
   Pistol: "Digit2",
@@ -34,7 +35,9 @@ const prefs = {
 export type Prefs = typeof prefs;
 export const usePrefs = create<Prefs>(() => {
   try {
-    return { ...prefs, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
+    const saved = JSON.parse(localStorage.getItem("prefs") || "{}");
+    // Bindings added since the last visit keep their defaults.
+    return { ...prefs, ...saved, keys: { ...bindings, ...saved.keys } };
   } catch {
     return prefs;
   }

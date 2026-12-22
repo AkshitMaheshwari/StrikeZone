@@ -9,7 +9,7 @@ import {
   type Input,
 } from "../shared/core";
 import type { Frame, Rules } from "../shared/match";
-import type { Level } from "../shared/maps";
+import { doorNear, type Level } from "../shared/maps";
 import { get } from "./store";
 import { sound, shot } from "./audio";
 import { world } from "./world";
@@ -32,6 +32,7 @@ export type HUD = {
   hit: string;
   feed: string[];
   hurt: boolean;
+  hint: string;
   markers: { x: number; y: number; label: string; team: number }[];
 };
 export function run(
@@ -51,6 +52,7 @@ export function run(
     seq = 0,
     tab = false,
     zoomed = 0.8,
+    shelling = 0,
     life = -1;
   let last = performance.now(),
     time = last,
@@ -187,6 +189,16 @@ export function run(
   };
   window.addEventListener("pointerup", release, opts);
   window.addEventListener("pointercancel", release, opts);
+  function hint(p: Player) {
+    const j = p.hp ? doorNear(s.map, p) : -1;
+    if (j < 0) return "";
+    const key = get().keys.Use.replace(/^Key|^Digit/, "");
+    return (
+      (touch ? "Use" : key) +
+      " • " +
+      (s.map.live[j] ? "Open door" : "Close door")
+    );
+  }
   function loop(t: number) {
     raf = requestAnimationFrame(loop);
     if (t - last < 1000 / get().fps - 0.6) return;
@@ -215,6 +227,7 @@ export function run(
         sprint: held("Sprint"),
         jump: held("Jump"),
         reload: held("Reload"),
+        use: held("Use"),
         aim,
         fire: fire || click,
       };
@@ -258,6 +271,28 @@ export function run(
         sound(-1800, 0.25, 0.4 * v);
         sound(g.tone * 3, 0.13, 0.3 * v, 0, g.reload * 0.7);
       }
+      if (
+        e.pos &&
+        (e.kind === "boom" || e.kind === "door" || e.kind === "glass")
+      ) {
+        const dx = e.pos[0] - p.x,
+          dz = e.pos[2] - p.z,
+          far = Math.hypot(dx, dz),
+          near = Math.min(1, 7 / (1 + far)),
+          pan = (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / 10;
+        if (e.kind === "boom") {
+          w.boom(e.pos);
+          sound(-420, 1.3, Math.max(0.12, near) * 1.5, pan);
+          sound(52, 0.9, Math.max(0.12, near) * 1.4, pan);
+        } else if (e.kind === "door") {
+          sound(-260, 0.22, near * 0.7, pan);
+          sound(150, 0.16, near * 0.25, pan, 0.05);
+        } else {
+          w.impact(e.pos);
+          for (const f of [2900, 3700, 2300])
+            sound(f, 0.16, near * 0.22, pan, Math.random() * 0.1);
+        }
+      }
       if (e.kind === "capture") sound(1250, 0.4);
       if (e.kind === "pickup" && mine) {
         sound(660, 0.12, 0.3);
@@ -268,7 +303,7 @@ export function run(
           text:
             (q?.name || "") +
             "  [" +
-            g.name +
+            (e.cause || g.name) +
             "]  " +
             (f.players.find((q) => q.id === e.other)?.name || "") +
             (e.head ? "  ◆" : ""),
@@ -299,7 +334,17 @@ export function run(
       t,
       f.zones.map((z) => z.owner),
       f.pickups,
+      f.props,
     );
+    // Distant guns beyond the outpost.
+    if (s.map.name === "Outpost Zero" && t > shelling) {
+      if (shelling) {
+        w.shell();
+        sound(-160, 1.8, 0.2, Math.random() * 2 - 1, 0.7);
+        sound(44, 1.2, 0.14, 0, 0.7);
+      }
+      shelling = t + 2500 + Math.random() * 7000;
+    }
     if (t - ui > 65) {
       ui = t;
       feed = feed.filter((x) => x.end > t).slice(-4);
@@ -339,6 +384,7 @@ export function run(
         hit: t < until ? hit : "",
         feed: feed.map((x) => x.text),
         hurt: t < hurt,
+        hint: hint(p),
         markers,
       });
     }

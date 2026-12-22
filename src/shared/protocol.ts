@@ -29,7 +29,8 @@ export function pack(i: Input) {
       4 * Number(i.jump) +
       8 * Number(i.sprint) +
       16 * Number(i.crouch) +
-      32 * Number(i.reload),
+      32 * Number(i.reload) +
+      64 * Number(i.use),
   ];
 }
 export function unpack(a: unknown): Input | undefined {
@@ -47,7 +48,7 @@ export function unpack(a: unknown): Input | undefined {
     gun > 3 ||
     !Number.isInteger(f) ||
     f < 0 ||
-    f > 63
+    f > 127
   )
     return;
   return {
@@ -63,6 +64,7 @@ export function unpack(a: unknown): Input | undefined {
     sprint: !!(f & 8),
     crouch: !!(f & 16),
     reload: !!(f & 32),
+    use: !!(f & 64),
   };
 }
 export type Packet = Omit<Frame, "players"> & {
