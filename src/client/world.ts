@@ -949,7 +949,8 @@ export function world(
         0.055 * (1 - p.aim),
         reload * 0.8,
       );
-      gun.visible = p.hp > 0 && !(held(p).scope && p.aim > 0.85);
+      gun.visible =
+        p.hp > 0 && !((held(p).scope || held(p).optic) && p.aim > 0.85);
       burst.position.set(0, 0.02, arms.muzzle(id) * 1.18);
       burst.visible = flash > 0 && !held(p).quiet;
       flash -= delta;

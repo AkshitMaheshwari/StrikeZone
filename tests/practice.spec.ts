@@ -113,3 +113,35 @@ test("A door in the house opens with the use key", async ({ page }) => {
   await page.keyboard.press("e", { delay: 90 });
   await expect(page.locator(".hint")).toContainText("Close door");
 });
+
+test("Crouch toggles and rifles aim through a scope", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Practice mode", { exact: false }).first().click();
+  await page.getByText("Target range").click();
+  await page.getByText("Choose weapons").click();
+  for (const [j, gun] of ["AK-47", "AUG", "M4A1"].entries()) {
+    await page.getByText(gun, { exact: true }).last().click();
+    await page.waitForTimeout(500);
+    await page.locator(".preview").screenshot({ path: `tmp/rifle-${j}.png` });
+  }
+  await page.getByText("Start practice").click();
+  await page.getByText("Enter arena").click({ timeout: 12000 });
+  const status = page.locator(".status");
+  await page.keyboard.press("c", { delay: 80 });
+  await expect(status).toHaveText("Crouched");
+  // Still crouched after letting go, while walking and firing.
+  await page.keyboard.down("d");
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  await page.keyboard.up("d");
+  await expect(status).toHaveText("Crouched");
+  await page.keyboard.press("c", { delay: 80 });
+  await expect(status).toHaveText("");
+  await page.mouse.down({ button: "right" });
+  await expect(page.locator(".optic")).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "tmp/optic.png" });
+  await page.mouse.up({ button: "right" });
+  await expect(page.locator(".optic")).toHaveCount(0);
+});

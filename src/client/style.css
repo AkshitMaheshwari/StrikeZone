@@ -856,3 +856,34 @@ p[role="alert"] {
   padding: 6px 14px;
   border-radius: 4px;
 }
+/* Rifle scope: a lens with a thick tube around it and dimmed edges. */
+.optic {
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 66vmin;
+  height: 66vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.6vmin solid #0b0e12;
+  box-shadow:
+    0 0 0 3px #39424c,
+    0 0 0 100vmax #05080cb8,
+    inset 0 0 7vmin #000c;
+  background:
+    linear-gradient(#0b0e12, #0b0e12) 50% 100% / 3px 36% no-repeat,
+    linear-gradient(#0b0e12, #0b0e12) 0 50% / 36% 3px no-repeat,
+    linear-gradient(#0b0e12, #0b0e12) 100% 50% / 36% 3px no-repeat,
+    radial-gradient(circle at 34% 26%, #9fd4ff1c, transparent 45%);
+}
+.optic i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ff3b25;
+  box-shadow: 0 0 8px #ff3b25;
+}

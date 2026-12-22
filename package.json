@@ -1,6 +1,6 @@
 {
   "name": "strikezone",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Private browser FPS with offline training and authoritative WebSocket rooms",
   "scripts": {
     "test": "vitest run tests/unit",

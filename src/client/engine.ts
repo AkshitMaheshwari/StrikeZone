@@ -53,6 +53,7 @@ export function run(
     tab = false,
     zoomed = 0.8,
     shelling = 0,
+    crouched = false,
     life = -1;
   let last = performance.now(),
     time = last,
@@ -119,6 +120,12 @@ export function run(
         return;
       }
       keys.add(e.code);
+      // One press crouches, the next stands up again.
+      if (
+        !e.repeat &&
+        (e.code === get().keys.Crouch || e.code === "ControlLeft")
+      )
+        crouched = !crouched;
       tab = held("Scores");
       if (tab || e.code === "Space" || e.ctrlKey) e.preventDefault();
       (["Rifle", "Pistol", "SMG", "Sniper"] as const).forEach((k, j) => {
@@ -223,7 +230,7 @@ export function run(
         gun,
         x: active ? dx || Number(held("Right")) - Number(held("Left")) : 0,
         z: active ? dz || Number(held("Back")) - Number(held("Forward")) : 0,
-        crouch: held("Crouch") || keys.has("ControlLeft"),
+        crouch: crouched,
         sprint: held("Sprint"),
         jump: held("Jump"),
         reload: held("Reload"),
@@ -240,6 +247,7 @@ export function run(
     zoomed = 1 - weaponOf(p).zoom * 0.95;
     if (life !== p.life) {
       life = p.life;
+      crouched = false;
       gun = p.gun;
       w.camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");
       sound(920, 0.4);
@@ -399,7 +407,9 @@ export function run(
         fire = on;
         if (on) click = true;
       } else if (key === "Aim") aim = on;
-      else if (key === "Switch" && on) gun = (gun + 1) % 4;
+      else if (key === "Crouch") {
+        if (on) crouched = !crouched;
+      } else if (key === "Switch" && on) gun = (gun + 1) % 4;
       else if (key === "Pause" && on) {
         active = false;
         reset();

@@ -125,10 +125,16 @@ export default function Game({
             </span>
           ))}
           {held(p).scope && p.aim > 0.85 && <div className="scope" />}
+          {held(p).optic && p.aim > 0.85 && (
+            <div className="optic">
+              <i />
+            </div>
+          )}
           <div
             className="reticle"
             style={{
               color: prefs.color,
+              opacity: held(p).optic && p.aim > 0.85 ? 0 : 1,
               fontSize: prefs.size * 3 + (p.cool > 0 ? 8 : 0) - p.aim * 5,
             }}
           >
@@ -157,7 +163,9 @@ export default function Game({
                 ? "Reloading"
                 : p.protect
                   ? "Spawn protection"
-                  : ""}
+                  : p.crouch
+                    ? "Crouched"
+                    : ""}
           </div>
           {h.tab && (
             <div className="veil">
@@ -167,20 +175,27 @@ export default function Game({
         </div>
       )}
       <div className="touch">
-        {["Fire", "Aim", "Jump", "Reload", "Use", "Switch", "Pause"].map(
-          (k) => (
-            <button
-              key={k}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                engine.current?.action(k, true);
-              }}
-              onLostPointerCapture={() => engine.current?.action(k, false)}
-            >
-              {k}
-            </button>
-          ),
-        )}
+        {[
+          "Fire",
+          "Aim",
+          "Jump",
+          "Crouch",
+          "Reload",
+          "Use",
+          "Switch",
+          "Pause",
+        ].map((k) => (
+          <button
+            key={k}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              engine.current?.action(k, true);
+            }}
+            onLostPointerCapture={() => engine.current?.action(k, false)}
+          >
+            {k}
+          </button>
+        ))}
       </div>
       {((paused && !hidden) || error) && (
         <div className="veil">
@@ -193,7 +208,7 @@ export default function Game({
                   ? (range
                       ? "Target range"
                       : `Bot match • first team to ${s.rules.target} kills`) +
-                    " • WASD to move, mouse to aim, 1–4 to switch weapons, E for doors. Red barrels explode. Step on a glowing pad to launch onto the roofs. Press Esc to pause."
+                    " • WASD to move, mouse to aim, 1–4 to switch weapons, E for doors, C to crouch or stand. Red barrels explode. Step on a glowing pad to launch onto the roofs. Press Esc to pause."
                   : "The match continues while this menu is open."}
             </p>
             {!error && (
