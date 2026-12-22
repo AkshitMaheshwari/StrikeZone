@@ -222,6 +222,7 @@ function App() {
               <em />
               V1.0.0
             </div>
+            <span className="copyright">© 2026 Akshit Maheshwari</span>
             <button onClick={() => open("Credits")}>
               <Info /> Credits
             </button>
@@ -416,6 +417,10 @@ function App() {
             )}
             {panel === "Credits" && (
               <>
+                <p className="author">
+                  <small>Created by</small>
+                  Akshit Maheshwari
+                </p>
                 <p>
                   StrikeZone • Original maps, models and synthesized audio.
                   Built with Three.js, React and Cloudflare Workers. Menu
@@ -425,6 +430,7 @@ function App() {
                 <a href="/notices.txt" target="_blank" rel="noreferrer">
                   Third-party licenses
                 </a>
+                <p>© 2026 Akshit Maheshwari. All rights reserved.</p>
               </>
             )}
             {panel === "Play" && (

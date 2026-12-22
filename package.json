@@ -17,7 +17,7 @@
     "format": "prettier --write src tests"
   },
   "keywords": [],
-  "author": "",
+  "author": "Akshit Maheshwari",
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {

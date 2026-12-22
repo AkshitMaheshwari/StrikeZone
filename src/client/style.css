@@ -811,3 +811,21 @@ p[role="alert"] {
     padding: 0 6px;
   }
 }
+.author {
+  font: 700 30px "Barlow Condensed";
+  color: #fff;
+  margin: 0;
+}
+.author small {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  footer {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+}
