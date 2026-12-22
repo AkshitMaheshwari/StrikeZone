@@ -5,6 +5,7 @@ import { pack, restore, type Lobby, type Packet } from "../shared/protocol";
 import type { Frame, Rules } from "../shared/match";
 import type { Session } from "./engine";
 import { sound } from "./audio";
+import { get } from "./store";
 interface Connection {
   lobby?: Lobby;
   id: string;
@@ -79,7 +80,14 @@ export async function join(
       if (useRoom.getState().busy) ws.close();
     }, 7500);
     let welcomed = false;
-    ws.onopen = () => send("hello", { name, password, reservation, token });
+    ws.onopen = () =>
+      send("hello", {
+        name,
+        password,
+        reservation,
+        token,
+        loadout: get().loadout,
+      });
     ws.onmessage = (e) => {
       if (ws !== socket) return;
       const m = JSON.parse(e.data);
@@ -161,6 +169,7 @@ class Online implements Session {
     tick: 0,
     zones: [],
     events: [],
+    pickups: [],
     result: "",
   };
   previous = this.latest;

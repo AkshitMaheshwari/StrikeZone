@@ -5,6 +5,7 @@ export type Member = {
   name: string;
   team: number;
   ready: boolean;
+  loadout?: number[];
   offline?: number;
 };
 export type Lobby = {

@@ -8,6 +8,9 @@ import {
   guns,
   ray,
   dt,
+  cleanLoadout,
+  starter,
+  held,
 } from "../../src/shared/core";
 import { Match, modes, defaults, damage } from "../../src/shared/match";
 import {
@@ -17,6 +20,8 @@ import {
   delta,
   validCode,
 } from "../../src/shared/protocol";
+import { Nav } from "../../src/shared/nav";
+import { training } from "../../src/shared/match";
 import { Room, code, initial, validate } from "../../src/server/room";
 it("generates random join codes and enforces production limits", () => {
   const codes = new Set(Array.from({ length: 500 }, code));
@@ -50,14 +55,14 @@ for (const name of maps)
             Math.abs(b.z - z) < b.d / 2 + 0.32,
         ),
       ).toBe(false);
-    p.x = -28;
+    p.x = -40;
     move(p, { ...neutral, jump: true }, map);
     expect(p.y).toBeGreaterThan(0);
     for (let j = 0; j < 150; j++)
       move(p, { ...neutral, z: 1, x: -1, sprint: true }, map);
     expect(p.y).toBe(0);
-    expect(p.x).toBeGreaterThan(-32);
-    expect(p.z).toBeLessThan(24);
+    expect(p.x).toBeGreaterThan(-map.size[0]);
+    expect(p.z).toBeLessThan(map.size[1]);
     expect(Math.hypot(p.vx, p.vz)).toBeLessThanOrEqual(8.61);
   });
 it("wall occlusion uses nearest positive intersection", () => {
@@ -76,7 +81,9 @@ it("automatic fire, cooldown, reload, inventory and single shot", () => {
   for (let j = 0; j < 60; j++) weapon(p, { ...neutral, gun: 1 });
   for (let j = 0; j < 90; j++) weapon(p, { ...i, gun: 1 });
   expect(p.ammo[1]).toBe(11);
-  expect(damage(3, true)).toBe(170);
+  expect(damage(9, false)).toBe(110);
+  expect(damage(0, true)).toBe(54);
+  expect(damage(0, false, guns[0].range)).toBeLessThan(damage(0, false));
 });
 for (const mode of modes.slice(0, 2))
   it(mode + " hits, deaths, respawn and results", () => {
@@ -172,4 +179,88 @@ it("lobby reservations, password, duplicates, capacity, access, disconnect and m
   expect(room.l.host).toBe("b");
   room.tick();
   expect(logs.b.playing).toBe(false);
+});
+
+it("loadouts accept one gun per slot and reject anything else", () => {
+  expect(cleanLoadout([1, 5, 8, 10])).toEqual([1, 5, 8, 10]);
+  expect(cleanLoadout([9, 5, 0, 10])).toEqual([0, 5, 6, 10]);
+  expect(cleanLoadout("x")).toEqual(starter);
+  expect(cleanLoadout([0.5, -1, 99, null])).toEqual(starter);
+  const p = player("a", "A", 1, [1, 5, 8, 10]);
+  p.gun = 1;
+  expect(held(p).name).toBe("Desert Eagle");
+  expect(p.ammo).toEqual([30, 7, 50, 5]);
+});
+it("no gun is at least as good as another in its slot at everything", () => {
+  const better = (a: (typeof guns)[0], b: (typeof guns)[0]) =>
+    a.damage >= b.damage &&
+    a.rate >= b.rate &&
+    a.mag >= b.mag &&
+    a.speed >= b.speed &&
+    a.range >= b.range &&
+    a.spread <= b.spread &&
+    a.recoil <= b.recoil &&
+    a.reload <= b.reload;
+  guns.forEach((a, i) =>
+    guns.forEach((b, j) => {
+      if (i !== j && Math.floor(i / 3) === Math.floor(j / 3))
+        expect(better(a, b), a.name + " over " + b.name).toBe(false);
+    }),
+  );
+});
+for (const name of maps) {
+  it(name + " spawns, zones, pads and pickups are all reachable", () => {
+    const map = arena(name),
+      nav = new Nav(map);
+    for (const [x, z] of [
+      ...map.spawns,
+      ...map.pads,
+      ...map.pickups.map((k) => k.pos),
+      map.start,
+    ])
+      expect(nav.free(x, z), x + "," + z).toBe(true);
+    for (const [x, z] of map.zones)
+      expect(
+        nav.cells.some((c) => {
+          const [a, b] = nav.center(c);
+          return Math.hypot(a - x, b - z) < 2.5;
+        }),
+      ).toBe(true);
+  });
+  it(name + " practice opens facing a target in plain sight", () => {
+    const m = training(name, "me"),
+      [me, first] = m.players;
+    m.shoot(me);
+    expect(first.name).toBe("Target 1");
+    expect(first.hp).toBeLessThan(100);
+  });
+  it(name + " jump pad launches onto something a jump cannot reach", () => {
+    const map = arena(name),
+      p = player("a", "A", 1);
+    [p.x, p.z] = map.pads[0];
+    let top = 0;
+    for (let j = 0; j < 40; j++) {
+      move(p, neutral, map);
+      top = Math.max(top, p.y);
+    }
+    expect(top).toBeGreaterThan(3.4);
+  });
+}
+it("pickups heal, refill ammunition and go away for a while", () => {
+  const m = new Match(defaults),
+    med = m.map.pickups.findIndex((k) => k.kind === "med"),
+    ammo = m.map.pickups.findIndex((k) => k.kind === "ammo"),
+    p = m.add("a", "A", 1, m.map.pickups[med].pos);
+  m.step(new Map());
+  expect(m.pickups[med]).toBe(0);
+  p.hp = 30;
+  m.step(new Map());
+  expect(p.hp).toBe(80);
+  m.step(new Map());
+  expect(p.hp).toBe(80);
+  expect(m.pickups[med]).toBeGreaterThan(0);
+  [p.x, p.z] = m.map.pickups[ammo].pos;
+  p.reserve[0] = 0;
+  m.step(new Map());
+  expect(p.reserve[0]).toBe(120);
 });

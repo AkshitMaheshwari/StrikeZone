@@ -3,6 +3,7 @@ import {
   dt,
   neutral,
   guns,
+  held as weaponOf,
   eye,
   type Player,
   type Input,
@@ -17,8 +18,11 @@ export interface Session {
   map: Level;
   rules: Rules;
   practice: boolean;
+  // Present when a practice match is played against bots.
+  bots?: object;
   advance: (i: Input) => void;
-  read: () => Frame;
+  // `alpha` is how far the clock is into the next step, from 0 to 1.
+  read: (alpha: number) => Frame;
 }
 export type HUD = {
   me: Player;
@@ -36,6 +40,7 @@ export function run(
   show: (h: HUD) => void,
   pause: (v: boolean) => void,
 ) {
+  const range = s.practice && !s.bots;
   const w = world(canvas, s.map, s.rules.mode === "Conquest");
   const controls = new PointerLockControls(w.camera, canvas);
   const keys = new Set<string>();
@@ -45,6 +50,7 @@ export function run(
     gun = 0,
     seq = 0,
     tab = false,
+    zoomed = 0.8,
     life = -1;
   let last = performance.now(),
     time = last,
@@ -193,7 +199,7 @@ export function run(
       count = 0;
       if (get().fps >= 60) w.adapt(fps);
     }
-    controls.pointerSpeed = get().sensitivity * (aim ? 0.55 : 1);
+    controls.pointerSpeed = get().sensitivity * (aim ? zoomed : 1);
     if (active || !s.practice) acc += delta;
     while (acc >= dt) {
       acc -= dt;
@@ -215,9 +221,10 @@ export function run(
       s.advance(i);
       click = false;
     }
-    const f = s.read(),
+    const f = s.read(Math.min(1, acc / dt)),
       p = f.players.find((p) => p.id === s.id);
     if (!p) return;
+    zoomed = 1 - weaponOf(p).zoom * 0.95;
     if (life !== p.life) {
       life = p.life;
       gun = p.gun;
@@ -233,12 +240,16 @@ export function run(
         z = (q?.z ?? 0) - p.z,
         v = mine ? 1 : Math.min(0.75, 4 / (1 + Math.hypot(x, z)));
       if (e.kind === "shot") {
-        shot(g.tone, v, (x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) / 10);
+        shot(
+          g.tone,
+          g.quiet ? v * 0.35 : v,
+          (x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) / 10,
+        );
         if (mine) {
           w.fire();
           w.camera.rotation.x = Math.min(
             1.56,
-            w.camera.rotation.x + 0.003 * g.recoil,
+            w.camera.rotation.x + 0.0035 * g.recoil,
           );
         }
         if (e.pos) w.impact(e.pos);
@@ -248,11 +259,17 @@ export function run(
         sound(g.tone * 3, 0.13, 0.3 * v, 0, g.reload * 0.7);
       }
       if (e.kind === "capture") sound(1250, 0.4);
+      if (e.kind === "pickup" && mine) {
+        sound(660, 0.12, 0.3);
+        sound(990, 0.2, 0.3, 0, 0.09);
+      }
       if (e.kind === "kill")
         feed.push({
           text:
             (q?.name || "") +
-            "  ›  " +
+            "  [" +
+            g.name +
+            "]  " +
             (f.players.find((q) => q.id === e.other)?.name || "") +
             (e.head ? "  ◆" : ""),
           end: t + 4300,
@@ -269,6 +286,7 @@ export function run(
     }
     hp = p.hp;
     if (p.ground !== ground) sound(-500, 0.21, 0.3);
+    if (!p.ground && ground && p.vy > 9) sound(240, 0.5, 0.4);
     ground = p.ground;
     if (p.hp && p.ground && Math.hypot(p.vx, p.vz) > 1 && t > step) {
       sound(-340, 0.16, 0.32);
@@ -280,6 +298,7 @@ export function run(
       delta,
       t,
       f.zones.map((z) => z.owner),
+      f.pickups,
     );
     if (t - ui > 65) {
       ui = t;
@@ -302,13 +321,13 @@ export function run(
       others.forEach((q) => {
         if (
           q.hp &&
-          (s.practice || (q.team === p.team && s.rules.mode !== "Free for All"))
+          (range || (q.team === p.team && s.rules.mode !== "Free for All"))
         )
           mark(
             q.x,
             q.y + eye(q) + 0.62,
             q.z,
-            s.practice ? q.hp + " HP" : q.name,
+            range ? q.hp + " HP" : q.name,
             q.team,
           );
       });

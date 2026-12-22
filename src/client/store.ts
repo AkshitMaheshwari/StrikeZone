@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { starter } from "../shared/core";
 export const bindings = {
   Forward: "KeyW",
   Back: "KeyS",
@@ -27,6 +28,7 @@ const prefs = {
   shake: true,
   color: "#ffffff",
   size: 9,
+  loadout: starter,
   keys: bindings,
 };
 export type Prefs = typeof prefs;

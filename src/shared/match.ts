@@ -6,6 +6,7 @@ import {
   ray,
   weapon,
   guns,
+  held,
   eye,
   dt,
   type Player,
@@ -41,10 +42,14 @@ export type Frame = {
   zones: Zone[];
   events: Event[];
   result: string;
+  // Ticks until each map pickup returns. Zero means it is available.
+  pickups: number[];
 };
 type Zone = { pos: Point; owner: number; value: number; contested: boolean };
-export function damage(gun: number, head: boolean) {
-  return guns[gun].damage * (head ? 2 : 1);
+export function damage(gun: number, head: boolean, dist = 0) {
+  const g = guns[gun],
+    t = Math.max(0, Math.min(1, (dist / g.range - 0.4) / 0.6));
+  return Math.round(g.damage * (1 - (1 - g.far) * t) * (head ? 2 : 1));
 }
 export class Match implements Frame {
   tick = 0;
@@ -56,11 +61,16 @@ export class Match implements Frame {
   result = "";
   map;
   history: Player[][] = [];
+  pickups: number[];
+  // Offline matches have no network delay to compensate for.
+  local = false;
   constructor(
     public rules: Rules,
     public practice = false,
   ) {
     this.map = arena(rules.map);
+    this.local = practice;
+    this.pickups = this.map.pickups.map(() => 0);
     this.remaining = rules.minutes * 60;
     this.zones = this.map.zones.map((pos) => ({
       pos,
@@ -69,8 +79,8 @@ export class Match implements Frame {
       contested: false,
     }));
   }
-  add(id: string, name: string, team: number, pos?: Point) {
-    const p = player(id, name, team);
+  add(id: string, name: string, team: number, pos?: Point, loadout?: number[]) {
+    const p = player(id, name, team, loadout);
     this.players.push(p);
     this.spawn(p, pos);
     return p;
@@ -94,7 +104,7 @@ export class Match implements Frame {
       }
     }
     const [x, z] = pos || chosen;
-    Object.assign(p, player(p.id, p.name, p.team), {
+    Object.assign(p, player(p.id, p.name, p.team, p.loadout), {
       x,
       z,
       yaw: x < 0 ? -Math.PI / 2 : Math.PI / 2,
@@ -109,7 +119,8 @@ export class Match implements Frame {
     });
   }
   shoot(p: Player) {
-    const g = guns[p.gun],
+    const id = p.loadout[p.gun],
+      g = held(p),
       spread = g.spread * (1 - 0.96 * p.aim) * (p.crouch ? 0.7 : 1);
     const yaw = p.yaw + (Math.random() - 0.5) * spread,
       pitch = p.pitch + (Math.random() - 0.5) * spread;
@@ -124,8 +135,9 @@ export class Match implements Frame {
       head = false;
     for (const b of this.map.boxes) dist = Math.min(dist, ray(o, d, b));
     const past =
-      this.history.at(-Math.min(6, Math.round(p.ping / 67) + 2)) ||
-      this.players;
+      this.history.at(
+        this.local ? -1 : -Math.min(6, Math.round(p.ping / 67) + 2),
+      ) || this.players;
     for (const q of past) {
       const current = this.players.find((v) => v.id === q.id);
       if (
@@ -158,7 +170,7 @@ export class Match implements Frame {
     }
     this.events.push({
       kind: "shot",
-      gun: p.gun,
+      gun: id,
       id: p.id,
       pos: o.map((v, j) => v + d[j] * dist) as Vec,
     });
@@ -169,13 +181,13 @@ export class Match implements Frame {
         p.team === victim.team)
     )
       return;
-    victim.hp = Math.max(0, victim.hp - damage(p.gun, head));
+    victim.hp = Math.max(0, victim.hp - damage(id, head, dist));
     this.events.push({
       kind: victim.hp ? "hit" : "kill",
       id: p.id,
       other: victim.id,
       head,
-      gun: p.gun,
+      gun: id,
     });
     if (!victim.hp) {
       victim.deaths++;
@@ -207,8 +219,13 @@ export class Match implements Frame {
       const was = p.reload;
       if (weapon(p, i)) this.shoot(p);
       if (!was && p.reload)
-        this.events.push({ kind: "reload", id: p.id, gun: p.gun });
+        this.events.push({
+          kind: "reload",
+          id: p.id,
+          gun: p.loadout[p.gun],
+        });
     }
+    this.collect();
     this.history.push(this.players.map((p) => ({ ...p })));
     if (this.history.length > 7) this.history.shift();
     if (this.practice) return;
@@ -225,6 +242,28 @@ export class Match implements Frame {
           : solo
             ? this.players[idx].name + " wins"
             : (idx ? "Bravo" : "Alpha") + " wins";
+    }
+  }
+  collect() {
+    for (const [j, k] of this.map.pickups.entries()) {
+      if (this.pickups[j]) {
+        this.pickups[j]--;
+        continue;
+      }
+      const p = this.players.find(
+        (p) =>
+          p.hp &&
+          p.y < 1 &&
+          Math.hypot(p.x - k.pos[0], p.z - k.pos[1]) < 1.1 &&
+          (k.kind === "med"
+            ? p.hp < 100
+            : p.loadout.some((n, i) => p.reserve[i] < guns[n].mag * 4)),
+      );
+      if (!p) continue;
+      if (k.kind === "med") p.hp = Math.min(100, p.hp + 50);
+      else p.reserve = p.loadout.map((n) => guns[n].mag * 4);
+      this.pickups[j] = (k.kind === "med" ? 20 : 15) * 30;
+      this.events.push({ kind: "pickup", id: p.id, other: k.kind });
     }
   }
   capture() {
@@ -260,20 +299,22 @@ export class Match implements Frame {
       tick: this.tick,
       result: this.result,
       zones: this.zones,
+      pickups: [...this.pickups],
       events: this.events.splice(0),
     };
   }
 }
-export function training(map: Arena, name: string) {
+export function training(map: Arena, name: string, loadout?: number[]) {
   const m = new Match({ ...defaults, map, delay: 2 }, true);
-  m.add("me", name || "Operator", 1, [map === "Dust Harbor" ? -7 : -10, 0]);
+  const [x, z] = m.map.start;
+  m.add("me", name || "Operator", 1, [x, z], loadout);
   (
     [
-      [0, 0],
-      [5, -3],
-      [-3, 4],
-      [16, -7],
-      [-5, -6],
+      [x + 10, z],
+      [x + 15, z - 2],
+      [x + 7, z + 3],
+      [x + 26, z - 1],
+      [x + 5, z - 3],
       [0, 17],
       [0, -17],
     ] as Point[]
@@ -282,7 +323,7 @@ export function training(map: Arena, name: string) {
       ([x, z]) =>
         !m.map.boxes.some(
           (b) =>
-            !b.y &&
+            b.y < 1.8 &&
             Math.abs(x - b.x) < b.w / 2 + 0.4 &&
             Math.abs(z - b.z) < b.d / 2 + 0.4,
         ),

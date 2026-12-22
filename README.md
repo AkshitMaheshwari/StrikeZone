@@ -19,8 +19,11 @@ For a local production build use `npm run build` followed by `npm start`. Keep d
 
 - Enter a display name and select Create room. Pick the map, mode, size, score cap, timer, respawn delay and optional password. Share the six-character code privately. Guests use Join room and select Ready. The host can edit the rules, which resets readiness. A team room admits at most twice its team size, subject to the player limit.
 - Team Deathmatch awards team kills. Friendly kills subtract a point if enabled. Free for All ranks by kills. In Conquest, stand within a ring for four seconds to claim it. Changing enemy ownership requires neutralizing first. Opponents together freeze progress and income. Each uncontested owned ring awards one point every two seconds. A tied top score at time expiry is a draw.
-- Enter arena locks the mouse. Use WASD, Shift, Space and C or Ctrl to move, sprint, jump and crouch. Left click fires, right click aims, R reloads and 1–4 select rifle, pistol, SMG and sniper. Hold Tab for scores. Press Esc to unlock and open settings. Online simulation continues during this menu. The pistol and sniper require separate clicks.
+- Enter arena locks the mouse. Use WASD, Shift, Space and C or Ctrl to move, sprint, jump and crouch. Left click fires, right click aims, R reloads and 1–4 select the rifle, pistol, SMG and sniper from your loadout. Hold Tab for scores. Press Esc to unlock and open settings. Online simulation continues during this menu. Pistols and snipers require separate clicks.
 - A new spawn has two seconds of protection, canceled by firing. Head hits deal double damage. Capture awards 150 personal points and a kill awards 100. Practice dummies respawn in place.
+- Pick one of three guns per slot before practice or in the lobby. Stats live in `src/shared/core.ts` and models in `src/client/guns.ts`. Damage falls off past 40% of a gun's range.
+- Practice offers a target range or an offline team deathmatch. Choose 1–8 enemy bots and you get one fewer as teammates. Bots (`src/shared/bots.ts`) roll a new temperament, loadout and route on every life. They walk at ground level and only reach roofs if a jump pad throws them there.
+- Health kits restore 50 HP and return after 20 seconds. Ammo crates refill reserves and return after 15. Glowing pads launch you to roof height.
 - Preferences are stored per browser. The desktop layout is primary. Experimental touch input uses left-side dragging to move, right-side dragging to look and on-screen action buttons. Physical phone testing is pending.
 
 ## Verification

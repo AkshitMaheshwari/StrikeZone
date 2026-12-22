@@ -3,6 +3,7 @@ import { Copy, Crown, Users, ChevronRight } from "lucide-react";
 import { defaults, modes, type Rules } from "../shared/match";
 import { maps } from "../shared/maps";
 import { useRoom, send, leave, join } from "./online";
+import { Loadout } from "./Loadout";
 function Fields({ r, set }: { r: Rules; set: (r: Rules) => void }) {
   function number(
     label: string,
@@ -139,7 +140,8 @@ export function Entry({ name, create }: { name: string; create: boolean }) {
 export function LobbyView() {
   const { lobby: l, id, error } = useRoom(),
     [edit, set] = useState<Rules>(),
-    [copied, copy] = useState(false);
+    [copied, copy] = useState(false),
+    [arm, weapons] = useState(false);
   if (!l) return null;
   const r = l.rules,
     host = l.host === id,
@@ -160,6 +162,15 @@ export function LobbyView() {
           Cancel
         </button>
       </form>
+    );
+  if (arm)
+    return (
+      <>
+        <Loadout />
+        <button className="primary" onClick={() => weapons(false)}>
+          Done
+        </button>
+      </>
     );
   return (
     <>
@@ -217,6 +228,7 @@ export function LobbyView() {
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
+      <button onClick={() => weapons(true)}>Choose weapons</button>
       <div className="pair">
         {!solo && <button onClick={() => send("team")}>Switch team</button>}
         {host && <button onClick={() => set(r)}>Edit settings</button>}

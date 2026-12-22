@@ -26,10 +26,14 @@ import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "@fontsource/teko/latin-700.css";
 import "./style.css";
 import { maps, type Arena } from "../shared/maps";
-import { training } from "../shared/match";
+import { training, type Frame, type Rules } from "../shared/match";
+import { skirmish, levels, type Difficulty } from "../shared/bots";
+import { Offline } from "./offline";
+import { Loadout } from "./Loadout";
 import type { Session } from "./engine";
 import { Options, fullscreen } from "./Options";
-import { usePrefs } from "./store";
+import { usePrefs, get } from "./store";
+import { cleanLoadout } from "../shared/core";
 import { useRoom, leave } from "./online";
 import { Entry, LobbyView } from "./Rooms";
 const Board = lazy(() => import("./Game").then((m) => ({ default: m.Scores })));
@@ -50,6 +54,14 @@ function App() {
   useEffect(() => {
     if (!panel && !room.lobby && (room.error || room.busy)) leave();
   }, [panel]);
+  const [bots, battle] = useState(true),
+    [setup, change] = useState({
+      count: 4,
+      difficulty: "Normal" as Difficulty,
+      minutes: 5,
+      target: 25,
+    }),
+    [over, finish] = useState<{ frame: Frame; rules: Rules }>();
   const [map, pick] = useState<Arena>("Iron Yard"),
     master = usePrefs((p) => p.master),
     [online, network] = useState(navigator.onLine);
@@ -78,15 +90,18 @@ function App() {
     };
   }, [session]);
   function practice() {
-    const m = training(map, name.trim());
-    start({
-      practice: true,
-      id: "me",
-      map: m.map,
-      rules: m.rules,
-      advance: (i) => m.step(new Map([["me", i]])),
-      read: () => m.frame(),
-    });
+    const loadout = cleanLoadout(get().loadout);
+    finish(undefined);
+    if (bots) {
+      const b = skirmish(map, name.trim(), loadout, setup);
+      start(
+        new Offline(b.match, b, (m) => {
+          sound(420, 0.9);
+          finish({ frame: m.frame(), rules: m.rules });
+          start(undefined);
+        }),
+      );
+    } else start(new Offline(training(map, name.trim(), loadout)));
     open("");
   }
   function multi(action: string) {
@@ -249,6 +264,20 @@ function App() {
           </div>
         </div>
       )}
+      {over && !session && !panel && (
+        <div className="veil">
+          <div className="result">
+            <Suspense>
+              <Board frame={over.frame} rules={over.rules} />
+            </Suspense>
+            <button className="primary" onClick={practice}>
+              Play again
+            </button>
+            <button onClick={() => open("Loadout")}>Change weapons</button>
+            <button onClick={() => finish(undefined)}>Main menu</button>
+          </div>
+        </div>
+      )}
       {panel && (
         <div
           className="veil"
@@ -265,9 +294,85 @@ function App() {
             </div>
             {panel === "Practice mode" && (
               <>
+                <div className="maps">
+                  {[true, false].map((v) => (
+                    <button
+                      key={String(v)}
+                      className={v === bots ? "selected" : ""}
+                      onClick={() => battle(v)}
+                    >
+                      {v ? "Team deathmatch" : "Target range"}
+                    </button>
+                  ))}
+                </div>
                 <p>
-                  Train offline against stationary targets. Choose your arena.
+                  {bots
+                    ? `${setup.count} v ${setup.count}: you${
+                        setup.count > 1
+                          ? ` and ${setup.count - 1} bot ${setup.count > 2 ? "teammates" : "teammate"}`
+                          : ""
+                      } against ${setup.count} enemy ${setup.count > 1 ? "bots" : "bot"}.`
+                    : "Stationary targets that do not shoot back."}
                 </p>
+                {bots && (
+                  <div className="options">
+                    <label>
+                      Enemy bots
+                      <input
+                        type="range"
+                        min={1}
+                        max={8}
+                        value={setup.count}
+                        onChange={(e) =>
+                          change({ ...setup, count: +e.target.value })
+                        }
+                      />
+                      <span>{setup.count}</span>
+                    </label>
+                    <label>
+                      Difficulty
+                      <select
+                        value={setup.difficulty}
+                        onChange={(e) =>
+                          change({
+                            ...setup,
+                            difficulty: e.target.value as Difficulty,
+                          })
+                        }
+                      >
+                        {levels.map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Kills to win
+                      <select
+                        value={setup.target}
+                        onChange={(e) =>
+                          change({ ...setup, target: +e.target.value })
+                        }
+                      >
+                        {[10, 25, 50, 100].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Minutes
+                      <select
+                        value={setup.minutes}
+                        onChange={(e) =>
+                          change({ ...setup, minutes: +e.target.value })
+                        }
+                      >
+                        {[3, 5, 10, 20].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
                 <div className="maps">
                   {maps.map((m, i) => (
                     <button
@@ -280,9 +385,20 @@ function App() {
                     </button>
                   ))}
                 </div>
-                <button className="primary" onClick={practice}>
-                  Start practice <ChevronRight />
+                <button className="primary" onClick={() => open("Loadout")}>
+                  Choose weapons <ChevronRight />
                 </button>
+              </>
+            )}
+            {panel === "Loadout" && (
+              <>
+                <Loadout />
+                <div className="pair">
+                  <button onClick={() => open("Practice mode")}>Back</button>
+                  <button className="primary" onClick={practice}>
+                    {bots ? "Start match" : "Start practice"} <ChevronRight />
+                  </button>
+                </div>
               </>
             )}
             {panel === "Settings" && (

@@ -1,5 +1,5 @@
 import { maps } from "../shared/maps";
-import { neutral, type Input, type Player } from "../shared/core";
+import { cleanLoadout, neutral, type Input, type Player } from "../shared/core";
 import {
   Match,
   defaults,
@@ -192,7 +192,13 @@ export class Room {
             l.host = id;
             this.state.reservation = "";
           }
-          l.members.push({ id, name, team, ready: false });
+          l.members.push({
+            id,
+            name,
+            team,
+            ready: false,
+            loadout: cleanLoadout(m.loadout),
+          });
         }
         this.state.tokens[id] = crypto.randomUUID();
         this.send(id, { type: "welcome", id, token: this.state.tokens[id] });
@@ -240,6 +246,9 @@ export class Room {
         case "ready":
           member.ready = !member.ready;
           break;
+        case "loadout":
+          member.loadout = cleanLoadout(m.loadout);
+          break;
         case "team": {
           const dest = 3 - member.team;
           if (
@@ -284,7 +293,14 @@ export class Room {
             l.members.forEach((p, j) => (p.team = (j % 2) + 1));
           this.match = new Match(r);
           l.playing = true;
-          for (const p of l.members) this.match.add(p.id, p.name, p.team);
+          for (const p of l.members)
+            this.match.add(
+              p.id,
+              p.name,
+              p.team,
+              undefined,
+              cleanLoadout(p.loadout),
+            );
           this.last.clear();
           this.sentFull = false;
           this.lobby();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { run, type Session, type HUD } from "./engine";
-import { guns } from "../shared/core";
+import { held } from "../shared/core";
 import { usePrefs } from "./store";
 import type { Frame, Rules } from "../shared/match";
 export function Scores({ frame: f, rules }: { frame: Frame; rules: Rules }) {
@@ -70,6 +70,7 @@ export default function Game({
   const p = h?.me,
     f = h?.frame,
     n = p?.gun ?? 0,
+    range = s.practice && !s.bots,
     solo = s.rules.mode === "Free for All";
   return (
     <div className="game">
@@ -80,8 +81,8 @@ export default function Game({
             {h.fps} FPS　{p.ping} MS
           </div>
           <div className="timer">
-            {s.practice ? (
-              "Practice • " + s.map.name
+            {range ? (
+              "Target range • " + s.map.name
             ) : (
               <>
                 <b className="team1">{solo ? p.kills : f.scores[0]}</b>　
@@ -123,7 +124,7 @@ export default function Game({
               {m.label}
             </span>
           ))}
-          {n === 3 && p.aim > 0.85 && <div className="scope" />}
+          {held(p).scope && p.aim > 0.85 && <div className="scope" />}
           <div
             className="reticle"
             style={{
@@ -145,7 +146,7 @@ export default function Game({
             </small>
           </div>
           <div className="ammo">
-            <small>{guns[n].name}　</small>
+            <small>{held(p).name}　</small>
             {p.ammo[n]} <small>/ {p.reserve[n]}</small>
           </div>
           <div className="status">
@@ -186,7 +187,10 @@ export default function Game({
               {error
                 ? "Enable hardware acceleration and use a WebGL 2 browser."
                 : s.practice
-                  ? "Practice • WASD to move, mouse to aim, 1–4 to switch weapons. Press Esc for this menu."
+                  ? (range
+                      ? "Target range"
+                      : `Bot match • first team to ${s.rules.target} kills`) +
+                    " • WASD to move, mouse to aim, 1–4 to switch weapons. Step on a glowing pad to launch onto the roofs. Press Esc to pause."
                   : "The match continues while this menu is open."}
             </p>
             {!error && (

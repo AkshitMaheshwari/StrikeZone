@@ -10,6 +10,13 @@ test("Offline practice", async ({ page }) => {
   await page.waitForTimeout(600);
   await page.screenshot({ path: "tmp/menu.png" });
   await page.getByText("Practice mode", { exact: false }).first().click();
+  await page.getByText("Target range").click();
+  await page.getByText("Choose weapons").click();
+  await page.locator(".slots button").nth(1).click();
+  await page.getByText("Desert Eagle", { exact: true }).click();
+  await page.locator("canvas.preview").waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "tmp/loadout.png" });
   await page.getByText("Start practice").click();
   await page.getByText("Enter arena").click({ timeout: 12000 });
   await page.waitForTimeout(1000);
@@ -47,7 +54,37 @@ test("Offline practice", async ({ page }) => {
   await page.waitForTimeout(700);
   await page.keyboard.up("w");
   await page.keyboard.press("2");
-  await expect(page.locator(".ammo")).toContainText("Kite");
+  await expect(page.locator(".ammo")).toContainText("Desert Eagle");
   await page.keyboard.press("Escape");
   await page.getByText("Leave practice").click();
+});
+
+test("Bot match with a chosen team size", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByText("Practice mode", { exact: false }).first().click();
+  await page.locator('.options input[type="range"]').fill("3");
+  await expect(page.locator("section")).toContainText("you and 2 bot teammates");
+  await page.screenshot({ path: "tmp/setup.png" });
+  await page.getByText("Choose weapons").click();
+  await page.getByText("AK-47", { exact: true }).click();
+  await page.getByText("Start match").click();
+  await page.getByText("Enter arena").click({ timeout: 12000 });
+  await expect(page.locator(".ammo")).toContainText("AK-47");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(2500);
+  await page.keyboard.up("w");
+  // Bots fight without any help.
+  await expect(page.locator(".feed div").first()).toBeVisible({
+    timeout: 40000,
+  });
+  await page.screenshot({ path: "tmp/match.png" });
+  await page.keyboard.down("Tab");
+  await expect(page.locator(".scores tbody tr")).toHaveCount(6);
+  await page.keyboard.up("Tab");
+  await page.keyboard.press("Escape");
+  await page.getByText("Leave practice").click();
+  await expect(page.locator("h1")).toBeVisible();
+  expect(errors).toEqual([]);
 });

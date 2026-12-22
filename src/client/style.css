@@ -725,3 +725,89 @@ form select {
 p[role="alert"] {
   color: #ff966b;
 }
+.options select {
+  width: 39%;
+}
+.loadout,
+.result {
+  display: grid;
+  gap: 10px;
+}
+.loadout p {
+  margin: 0;
+}
+.slots,
+.choices {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.choices {
+  grid-template-columns: repeat(3, 1fr);
+}
+.slots button,
+.choices button {
+  font-size: 15px;
+  padding: 6px 4px;
+  min-width: 0;
+  letter-spacing: 0.02em;
+}
+.slots button {
+  flex-direction: column;
+  gap: 2px;
+}
+.slots small {
+  font-size: 12px;
+  color: #a9b9c9;
+}
+.preview {
+  width: 100%;
+  height: clamp(110px, 22vh, 190px);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: radial-gradient(#35495c, #0c131b);
+}
+.bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 20px;
+  font-size: 14px;
+}
+.bars > div {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.bars i {
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff1f;
+  overflow: hidden;
+}
+.bars b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.timer b {
+  margin: 0 12px;
+}
+.result {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.result .scores {
+  grid-column: 1 / -1;
+  max-height: calc(94dvh - 90px);
+}
+.result td,
+.result th {
+  padding: 6px;
+}
+@media (max-width: 760px) {
+  .result button {
+    font-size: 14px;
+    padding: 0 6px;
+  }
+}
