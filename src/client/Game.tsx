@@ -125,16 +125,10 @@ export default function Game({
             </span>
           ))}
           {held(p).scope && p.aim > 0.85 && <div className="scope" />}
-          {held(p).optic && p.aim > 0.85 && (
-            <div className="optic">
-              <i />
-            </div>
-          )}
           <div
             className="reticle"
             style={{
               color: prefs.color,
-              opacity: held(p).optic && p.aim > 0.85 ? 0 : 1,
               fontSize: prefs.size * 3 + (p.cool > 0 ? 8 : 0) - p.aim * 5,
             }}
           >

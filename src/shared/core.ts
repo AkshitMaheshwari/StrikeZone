@@ -18,8 +18,6 @@ type Gun = {
   zoom: number;
   auto: boolean;
   scope: boolean;
-  // Low-power rifle scope: a lens view without the sniper's blackout.
-  optic: boolean;
   quiet: boolean;
   tone: number;
 };
@@ -48,7 +46,6 @@ function gun(
     zoom: 0.19,
     auto: true,
     scope: false,
-    optic: false,
     quiet: false,
     ...extra,
   };
@@ -61,7 +58,6 @@ export const guns = [
     [27, 780, 30, 1.8],
     [90, 0.65, 0.01, 1],
     [0.96, 10, 126],
-    { zoom: 0.42, optic: true },
   ),
   gun(
     "AK-47",
@@ -69,15 +65,13 @@ export const guns = [
     [34, 600, 30, 2.2],
     [90, 0.75, 0.017, 2],
     [0.91, 8.5, 98],
-    { zoom: 0.38, optic: true },
   ),
   gun(
     "AUG",
-    "Strongest rifle scope and tight spread. Slower to kill up close.",
+    "Tight spread and long reach. Slower to kill up close.",
     [25, 700, 30, 2.4],
     [105, 0.85, 0.006, 0.8],
     [0.93, 7.5, 142],
-    { zoom: 0.52, optic: true },
   ),
   gun(
     "USP-S",

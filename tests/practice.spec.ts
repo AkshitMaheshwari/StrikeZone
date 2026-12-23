@@ -114,7 +114,7 @@ test("A door in the house opens with the use key", async ({ page }) => {
   await expect(page.locator(".hint")).toContainText("Close door");
 });
 
-test("Crouch toggles and rifles aim through a scope", async ({ page }) => {
+test("Crouch toggles and rifles aim without a scope", async ({ page }) => {
   await page.goto("/");
   await page.getByText("Practice mode", { exact: false }).first().click();
   await page.getByText("Target range").click();
@@ -139,9 +139,9 @@ test("Crouch toggles and rifles aim through a scope", async ({ page }) => {
   await page.keyboard.press("c", { delay: 80 });
   await expect(status).toHaveText("");
   await page.mouse.down({ button: "right" });
-  await expect(page.locator(".optic")).toBeVisible();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: "tmp/optic.png" });
+  await page.waitForTimeout(800);
+  await expect(page.locator(".scope")).toHaveCount(0);
+  await expect(page.locator(".reticle")).toBeVisible();
+  await page.screenshot({ path: "tmp/aim.png" });
   await page.mouse.up({ button: "right" });
-  await expect(page.locator(".optic")).toHaveCount(0);
 });

@@ -115,8 +115,8 @@ type Spec = {
 };
 const specs: Spec[] = [
   {
-    // M4A1: rail-mounted scope, round handguard, triangular front sight.
-    sight: 0.1,
+    // M4A1: carry handle, round handguard, triangular front sight.
+    sight: 0.126,
     muzzle: -0.69,
     hand: [-0.035, -0.36],
     draw(k) {
@@ -131,10 +131,11 @@ const specs: Spec[] = [
       k.box(black, [0, 0.055, -0.5], [0.014, 0.08, 0.012], 0.35);
       k.box(black, [0, 0.055, -0.525], [0.014, 0.08, 0.012], -0.35);
       k.box(black, [0, 0.106, -0.512], [0.005, 0.04, 0.005]);
-      k.box(dark, [0, 0.053, -0.13], [0.026, 0.012, 0.25]);
-      for (let i = 0; i < 9; i++)
-        k.box(black, [0, 0.061, -0.02 - i * 0.027], [0.028, 0.006, 0.012]);
-      scope(k, 0.1, -0.04, 0.18, 0.021);
+      k.box(black, [0, 0.062, -0.21], [0.018, 0.04, 0.02]);
+      k.box(black, [0, 0.062, -0.05], [0.02, 0.045, 0.04]);
+      k.box(black, [0, 0.086, -0.13], [0.018, 0.014, 0.18]);
+      for (const s of [-1, 1])
+        k.box(black, [s * 0.013, 0.112, -0.05], [0.005, 0.038, 0.02]);
       mag(k, 0x3b444d, -0.055, -0.2, 3, [0.026, 0.055, 0.062], 0.09);
       k.box(black, [0, -0.09, 0], [0.034, 0.1, 0.045], -0.35);
       trigger(k, -0.06, -0.042);
@@ -145,8 +146,8 @@ const specs: Spec[] = [
     },
   },
   {
-    // AK-47: side-mounted scope, wooden furniture, gas tube over the barrel, banana magazine.
-    sight: 0.115,
+    // AK-47: wooden furniture, gas tube over the barrel, banana magazine.
+    sight: 0.1,
     muzzle: -0.72,
     hand: [-0.03, -0.36],
     draw(k) {
@@ -167,9 +168,6 @@ const specs: Spec[] = [
       k.box(dark, [0, 0.073, -0.25], [0.028, 0.018, 0.05]);
       for (const s of [-1, 1])
         k.box(black, [s * 0.009, 0.09, -0.235], [0.007, 0.018, 0.006]);
-      k.box(dark, [-0.027, 0.035, -0.09], [0.008, 0.07, 0.1]);
-      k.box(dark, [-0.014, 0.084, -0.09], [0.03, 0.01, 0.08]);
-      scope(k, 0.115, -0.01, 0.19, 0.021);
       mag(k, 0x3a2f2a, -0.028, -0.195, 5, [0.03, 0.045, 0.072], 0.17, 0.1);
       k.box(wood, [0, -0.085, 0.004], [0.034, 0.1, 0.042], -0.35);
       trigger(k, -0.065, -0.038);
@@ -181,8 +179,8 @@ const specs: Spec[] = [
     },
   },
   {
-    // AUG: green bullpup, magazine behind the grip, folding front grip.
-    sight: 0.152,
+    // AUG: green bullpup, low sight rail, magazine behind the grip, folding front grip.
+    sight: 0.132,
     muzzle: -0.58,
     hand: [-0.1, -0.29],
     draw(k) {
@@ -201,11 +199,10 @@ const specs: Spec[] = [
       mag(k, 0x7d8469, -0.045, 0.115, 3, [0.03, 0.05, 0.062], 0.12);
       k.box(black, [0, 0.062, -0.13], [0.022, 0.05, 0.03], -0.4);
       k.box(black, [0, 0.062, -0.02], [0.022, 0.05, 0.03], 0.4);
-      k.tube(black, [0, 0.108, 0.02], 0.022, 0.21, 0.026);
-      k.tube(0x4d8fc4, [0, 0.108, -0.191], 0.022, 0.002);
-      k.box(black, [0, 0.14, -0.17], [0.005, 0.024, 0.005]);
+      k.box(black, [0, 0.098, -0.085], [0.022, 0.022, 0.21]);
+      k.box(black, [0, 0.12, -0.17], [0.005, 0.024, 0.005]);
       for (const s of [-1, 1])
-        k.box(black, [s * 0.009, 0.14, 0], [0.006, 0.024, 0.006]);
+        k.box(black, [s * 0.009, 0.12, 0], [0.006, 0.024, 0.006]);
     },
   },
   {
