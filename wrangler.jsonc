@@ -1,6 +1,7 @@
 {
  "$schema":"node_modules/wrangler/config-schema.json",
  "name":"strikezone",
+  "account_id":"4a2b6c497f1b0b659278912ca52b724e",
  "main":"src/server/worker.ts",
  "compatibility_date":"2026-06-01",
  "workers_dev":true,
